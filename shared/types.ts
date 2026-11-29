@@ -67,6 +67,8 @@ export interface ClientBotConfig {
   roomImages?: RoomImage[];
   /** PDFs (menu, house rules) sent as WhatsApp documents when a guest asks for them. */
   documents?: ClientDocument[];
+  /** One-tap templates in the dashboard's manual reply box. */
+  quickTemplates?: QuickTemplate[];
   /** Photos of the property and surroundings, sent when a guest asks for more photos / the property / nearby places. */
   propertyImages?: RoomImage[];
   id: string;
@@ -115,6 +117,15 @@ export interface SimulationMessage {
 export interface RoomImage {
   url: string;
   caption?: string;
+}
+
+export interface QuickTemplate {
+  id: string;
+  label: string;
+  /** text = fills the reply box (editable); rooms/property = sends the photo set; document = sends a PDF from `documents`. */
+  kind: 'text' | 'rooms' | 'property' | 'document';
+  text?: string;
+  documentKey?: string;
 }
 
 export interface ClientDocument {

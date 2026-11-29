@@ -277,6 +277,26 @@ export function ClientDashboard({
     }
   };
 
+  const handleQuickTemplate = async (tpl: NonNullable<ClientBotConfig['quickTemplates']>[number]) => {
+    if (!selectedThread || sendingHostReply) return;
+    if (tpl.kind === 'text') {
+      setHostReply(tpl.text || '');
+      return;
+    }
+    if (!window.confirm(`Send "${tpl.label}" to ${selectedThread.customerName} now?`)) return;
+    setSendingHostReply(true);
+    try {
+      const res = await fetch(`/api/conversations/${selectedThread.id}/send-template`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ templateId: tpl.id }),
+      });
+      if (res.ok) await loadData(true);
+    } finally {
+      setSendingHostReply(false);
+    }
+  };
+
   const handleSuggestReply = async () => {
     if (!selectedThread || suggestingReply) return;
     setSuggestingReply(true);
@@ -785,23 +805,40 @@ export function ClientDashboard({
                 {/* Host Reply Bar */}
                 <form
                   onSubmit={(e) => void handleSendHostReply(e)}
-                  className="p-3.5 bg-white border-t border-slate-200 flex items-center gap-2"
+                  className="p-3 sm:p-3.5 bg-white border-t border-slate-200 space-y-2"
                 >
-                  <input
-                    type="text"
-                    value={hostReply}
-                    onChange={(e) => setHostReply(e.target.value)}
-                    placeholder={`Send a manual WhatsApp reply as ${client.businessName} host...`}
-                    className="flex-1 px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
-                  />
-                  <button
-                    type="submit"
-                    disabled={sendingHostReply || !hostReply.trim()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 rounded-lg transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    Send Reply
-                  </button>
+                  {(client.quickTemplates?.length ?? 0) > 0 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                      <span className="text-[11px] font-medium text-slate-500 shrink-0">Templates:</span>
+                      {client.quickTemplates!.map((tpl) => (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          onClick={() => void handleQuickTemplate(tpl)}
+                          className="px-2.5 py-1 text-[11px] font-medium text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-full whitespace-nowrap shrink-0"
+                        >
+                          {tpl.kind === 'text' ? '✏️' : '📎'} {tpl.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex items-end gap-2">
+                    <textarea
+                      value={hostReply}
+                      onChange={(e) => setHostReply(e.target.value)}
+                      rows={hostReply.includes('\n') || hostReply.length > 80 ? 6 : 2}
+                      placeholder={`Send a manual WhatsApp reply as ${client.businessName} host...`}
+                      className="flex-1 min-w-0 px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600 resize-y"
+                    />
+                    <button
+                      type="submit"
+                      disabled={sendingHostReply || !hostReply.trim()}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      Send
+                    </button>
+                  </div>
                 </form>
               </>
             )}

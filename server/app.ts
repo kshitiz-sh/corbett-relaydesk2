@@ -654,6 +654,51 @@ export function createApiApp(): Express {
     }
   });
 
+  app.post('/api/conversations/:id/send-template', async (req, res) => {
+    try {
+      const { templateId } = req.body as { templateId?: string };
+      const existing = await getConversationById(req.params.id);
+      if (!existing) {
+        res.status(404).json({ error: 'Conversation not found.' });
+        return;
+      }
+      if (!requireClientAccess(req, res, existing.clientId)) return;
+      const client = await getClientById(existing.clientId);
+      const tpl = client?.quickTemplates?.find((t) => t.id === templateId);
+      if (!client || !tpl) {
+        res.status(404).json({ error: 'Template not found.' });
+        return;
+      }
+      const phoneId = resolveWhatsAppPhoneNumberId(client.whatsappPhoneNumberId);
+      const to = existing.customerPhone;
+      let sent = false;
+      let note = tpl.label;
+      if (tpl.kind === 'rooms' || tpl.kind === 'property') {
+        const images = (tpl.kind === 'rooms' ? client.roomImages : client.propertyImages) || [];
+        for (const image of images.slice(0, 6)) {
+          const ok = await sendWhatsAppCloudImage(phoneId, to, image.url, image.caption);
+          sent = sent || ok;
+        }
+      } else if (tpl.kind === 'document') {
+        const doc = client.documents?.find((d) => d.key === tpl.documentKey);
+        if (doc) sent = await sendWhatsAppCloudDocument(phoneId, to, doc.url, doc.filename, doc.caption);
+      } else if (tpl.text?.trim()) {
+        sent = (await sendWhatsAppCloudReply(phoneId, to, tpl.text)).sent;
+        note = tpl.text;
+      }
+      const updated = await appendMessageToConversation(existing.id, {
+        id: `msg-host-${Date.now()}`,
+        role: 'host',
+        text: tpl.kind === 'text' ? note : `📎 Template sent: ${tpl.label}`,
+        timestamp: new Date().toISOString(),
+        deliveryStatus: sent ? 'graph-api-sent' : process.env.WHATSAPP_ACCESS_TOKEN ? 'failed' : 'simulated',
+      });
+      res.json({ conversation: updated, delivery: { sent } });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to send template.' });
+    }
+  });
+
   app.post('/api/conversations/:id/suggest-reply', async (req, res) => {
     try {
       const { hint } = req.body as { hint?: string };
