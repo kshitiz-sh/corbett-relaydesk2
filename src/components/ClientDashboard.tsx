@@ -124,8 +124,9 @@ export function ClientDashboard({
       const list = convData.conversations || [];
       setConversations((prev) => (JSON.stringify(prev) === JSON.stringify(list) ? prev : list));
       setReport(repData.report || null);
-      if (list.length > 0 && !list.some((c) => c.id === selectedId)) {
-        setSelectedId(list[0].id);
+      if (list.length > 0) {
+        // Functional update: the polling timer holds an old closure, so never read `selectedId` directly here.
+        setSelectedId((prev) => (prev && list.some((c) => c.id === prev) ? prev : list[0].id));
       }
     } catch (error) {
       if (!silent) throw error;
