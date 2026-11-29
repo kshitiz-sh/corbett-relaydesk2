@@ -186,6 +186,9 @@ export function buildSystemInstruction(client: ClientBotConfig): string {
     client.roomImages && client.roomImages.length > 0
       ? '6. Room photos are sent automatically after your reply. Set sendRoomPhotos=true ONLY when the customer asks about rooms, stay options, accommodation, or asks to see photos; otherwise false. Do not say you are attaching photos unless sendRoomPhotos is true.'
       : '',
+    client.documents && client.documents.length > 0
+      ? `8. Documents that can be sent automatically after your reply: ${client.documents.map((d) => `"${d.key}" (${d.description})`).join('; ')}. Put a document's key in sendDocuments ONLY when the customer asks for it (or asks for something it clearly answers, e.g. the menu or house rules/terms). Otherwise leave sendDocuments empty. Mention briefly that you are sharing it.`
+      : '',
     client.propertyImages && client.propertyImages.length > 0
       ? '7. Property photos are sent automatically after your reply. Set sendPropertyPhotos=true ONLY when the customer asks for more photos, pictures of the property/homestay/terrace/food area, or the surroundings (e.g. waterfall, views). Otherwise false.'
       : '',
@@ -232,6 +235,11 @@ async function generateBotReplyInner(
           intent: {
             type: Type.STRING,
             description: 'Short lowercase category: booking, pricing, hours_location, faq, support, handoff, or greeting.',
+          },
+          sendDocuments: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+            description: 'Keys of documents (e.g. menu, rules) to send after this reply; empty if none requested.',
           },
           sendPropertyPhotos: {
             type: Type.BOOLEAN,
@@ -303,6 +311,9 @@ async function generateBotReplyInner(
     reply: parsed.reply || client.fallbackMessage,
     intent: parsed.intent || 'general',
     sendRoomPhotos: Boolean(parsed.sendRoomPhotos) && (client.roomImages?.length ?? 0) > 0,
+    sendDocuments: Array.isArray(parsed.sendDocuments)
+      ? parsed.sendDocuments.filter((k: unknown) => typeof k === 'string' && client.documents?.some((d) => d.key === k))
+      : [],
     sendPropertyPhotos: Boolean(parsed.sendPropertyPhotos) && (client.propertyImages?.length ?? 0) > 0,
     handoffTriggered: Boolean(parsed.handoffTriggered),
     handoffReason: parsed.handoffReason || '',

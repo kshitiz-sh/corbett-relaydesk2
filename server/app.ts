@@ -169,6 +169,35 @@ async function sendWhatsAppCloudImage(
   }
 }
 
+async function sendWhatsAppCloudDocument(
+  phoneNumberId: string,
+  recipientPhone: string,
+  documentUrl: string,
+  filename: string,
+  caption?: string,
+): Promise<boolean> {
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
+  const normalizedTo = recipientPhone.replace(/[^\d]/g, '');
+  if (!accessToken || !phoneNumberId || !normalizedTo || !/^https:\/\//i.test(documentUrl)) return false;
+  try {
+    const response = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to: normalizedTo,
+        type: 'document',
+        document: { link: documentUrl, filename, ...(caption ? { caption: caption.slice(0, 1000) } : {}) },
+      }),
+    });
+    if (!response.ok) console.error('WhatsApp document send failed:', response.status, (await response.text()).slice(0, 300));
+    return response.ok;
+  } catch (error) {
+    console.error('WhatsApp document send error:', error);
+    return false;
+  }
+}
+
 export function createApiApp(): Express {
   if (process.env.NODE_ENV === 'production') {
     const required = [
@@ -957,6 +986,13 @@ export function createApiApp(): Express {
       if (delivery.sent && aiResult.sendPropertyPhotos && !aiResult.sendRoomPhotos && client.propertyImages?.length) {
         for (const image of client.propertyImages.slice(0, 6)) {
           await sendWhatsAppCloudImage(resolvedPhoneNumberId, senderPhone, image.url, image.caption);
+        }
+      }
+
+      if (delivery.sent && aiResult.sendDocuments?.length && client.documents?.length) {
+        for (const key of aiResult.sendDocuments.slice(0, 2)) {
+          const doc = client.documents.find((d) => d.key === key);
+          if (doc) await sendWhatsAppCloudDocument(resolvedPhoneNumberId, senderPhone, doc.url, doc.filename, doc.caption);
         }
       }
 

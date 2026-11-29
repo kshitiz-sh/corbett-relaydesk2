@@ -65,6 +65,8 @@ export interface ClientBotConfig {
   /** WhatsApp number (with country code) that receives a short summary whenever a guest shows booking interest. */
   leadAlertPhone?: string;
   roomImages?: RoomImage[];
+  /** PDFs (menu, house rules) sent as WhatsApp documents when a guest asks for them. */
+  documents?: ClientDocument[];
   /** Photos of the property and surroundings, sent when a guest asks for more photos / the property / nearby places. */
   propertyImages?: RoomImage[];
   id: string;
@@ -115,7 +117,17 @@ export interface RoomImage {
   caption?: string;
 }
 
+export interface ClientDocument {
+  key: string;
+  url: string;
+  filename: string;
+  caption?: string;
+  /** When the AI should send it, e.g. "Food menu with prices — send when guest asks for menu". */
+  description: string;
+}
+
 export interface SimulationResponse {
+  sendDocuments?: string[];
   reply: string;
   sendRoomPhotos?: boolean;
   sendPropertyPhotos?: boolean;

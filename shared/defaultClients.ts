@@ -13,6 +13,10 @@ export const DEFAULT_CLIENTS: ClientBotConfig[] = [
       { url: 'https://corbett-rajae-relaydesk.vercel.app/property/waterfall.jpg', caption: 'Nearby waterfall' },
       { url: 'https://corbett-rajae-relaydesk.vercel.app/property/sunrise-view.jpg', caption: 'Sunrise view of the valley' },
     ],
+    documents: [
+      {"key": "menu", "url": "https://corbett-rajae-relaydesk.vercel.app/docs/menu.pdf", "filename": "The Corbett Rajae Homestay - Menu.pdf", "caption": "Here is our food menu 🍽️", "description": "Food & drinks menu with prices (breakfast, tea/coffee, snacks, meals) - send when guest asks for menu, food, or rates of meals"},
+      {"key": "rules", "url": "https://corbett-rajae-relaydesk.vercel.app/docs/rules-and-terms.pdf", "filename": "Rajae Homestay - House Rules and Terms.pdf", "caption": "House rules and terms & conditions", "description": "House rules plus terms & conditions (check-in/out, ID, cancellation) - send when guest asks for rules, policies, terms or conditions"},
+    ],
     roomImages: [
       { url: "https://corbett-rajae-relaydesk.vercel.app/rooms/premium-cozy-room-1.jpg", caption: "Premium Cozy Room with Balcony  - 2500/room/night for stay with breakfast for 2 persons only\n\nExtra Person or child above 8 years -\n800/ person/ room/ night for stay only\n1000/ person/ room/ night for stay with breakfast\n\nMore images - https://drive.google.com/drive/folders/1lHdc-NTq7nlnOS0oVGmy_EGHn8aLvm3A?usp=drive_link\n\nDIRECT BOOKING LINK - https://bookingengine.stayflexi.com/?phid=0xodowk8\nAIRBNB BOOKING LINK - https://www.airbnb.co.in/h/rajaecozyroom" },
       { url: "https://corbett-rajae-relaydesk.vercel.app/rooms/premium-room-1.jpg", caption: "Premium Spacious Room  - 3500/room/night for stay with breakfast for 3 persons only\n\nExtra Person or child above 8 years -\n800/ person/ room/ night for stay only\n1000/ person/ room/ night for stay with breakfast\n\nMore Images - https://drive.google.com/drive/folders/13DkvdGZqUMjOuQEia370iOofS3Uzq6U7?usp=drive_link\n\nDIRECT BOOKING LINK - https://bookingengine.stayflexi.com/?phid=0xodowk8\nAIRBNB BOOKING LINK - https://www.airbnb.co.in/h/premiumspaciousroom" },
