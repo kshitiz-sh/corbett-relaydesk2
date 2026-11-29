@@ -1015,6 +1015,13 @@ export function createApiApp(): Express {
         client.whatsappPhoneNumberId,
         metadataPhoneId,
       );
+      // Safety net: the AI sometimes forgets the sendRoomPhotos flag, so also trigger on obvious room-detail asks.
+      if (client.roomImages?.length && !aiResult.sendRoomPhotos && !aiResult.sendDocuments?.length) {
+        const roomAsk = /\b(rooms?|stay|accommodations?|tariff|rates?|prices?|pricing|cost|charges?|cozy|spacious|family|suite|photos?|pics?|pictures?|images?)\b/i.test(incomingText);
+        const otherTopic = /\b(more|all|drive|menu|food|meals?|rules?|terms|polic(y|ies)|location|reach|direction|booking link|wifi|wi-fi|safari)\b/i.test(incomingText);
+        if (roomAsk && !otherTopic) aiResult.sendRoomPhotos = true;
+      }
+
       // Room enquiries get the photo templates only (no extra text message); fall back to text if photos fail.
       const photosOnly = Boolean(aiResult.sendRoomPhotos && client.roomImages?.length);
       let delivery: { sent: boolean; detail?: string } = { sent: false };
