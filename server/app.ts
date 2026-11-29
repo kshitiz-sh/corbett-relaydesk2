@@ -970,23 +970,20 @@ export function createApiApp(): Express {
         client.whatsappPhoneNumberId,
         metadataPhoneId,
       );
-      const delivery = await sendWhatsAppCloudReply(
-        resolvedPhoneNumberId,
-        senderPhone,
-        aiResult.reply,
-      );
-
-      // Send room photos (after the text reply) when the guest asked about rooms.
-      if (delivery.sent && aiResult.sendRoomPhotos && client.roomImages?.length) {
-        for (const image of client.roomImages.slice(0, 4)) {
-          await sendWhatsAppCloudImage(resolvedPhoneNumberId, senderPhone, image.url, image.caption);
+      // Room enquiries get the photo templates only (no extra text message); fall back to text if photos fail.
+      const photosOnly = Boolean(aiResult.sendRoomPhotos && client.roomImages?.length);
+      let delivery: { sent: boolean; detail?: string } = { sent: false };
+      if (photosOnly) {
+        let anySent = false;
+        for (const image of client.roomImages!.slice(0, 4)) {
+          const ok = await sendWhatsAppCloudImage(resolvedPhoneNumberId, senderPhone, image.url, image.caption);
+          anySent = anySent || ok;
         }
-      }
-
-      if (delivery.sent && aiResult.sendPropertyPhotos && !aiResult.sendRoomPhotos && client.propertyImages?.length) {
-        for (const image of client.propertyImages.slice(0, 6)) {
-          await sendWhatsAppCloudImage(resolvedPhoneNumberId, senderPhone, image.url, image.caption);
-        }
+        delivery = anySent
+          ? { sent: true, detail: 'Room photos sent (no text).' }
+          : await sendWhatsAppCloudReply(resolvedPhoneNumberId, senderPhone, aiResult.reply);
+      } else {
+        delivery = await sendWhatsAppCloudReply(resolvedPhoneNumberId, senderPhone, aiResult.reply);
       }
 
       if (delivery.sent && aiResult.sendDocuments?.length && client.documents?.length) {
