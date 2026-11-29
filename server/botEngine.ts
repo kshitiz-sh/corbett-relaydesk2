@@ -184,7 +184,7 @@ export function buildSystemInstruction(client: ClientBotConfig): string {
     '4. Provide up to 3 short, natural quickReplies (under 24 characters each) that the customer might tap next.',
     '5. In sourcesUsed, list the exact Document title(s) from BUSINESS KNOWLEDGE BASE that you relied on (or an empty array if none were needed).',
     client.roomImages && client.roomImages.length > 0
-      ? '6. Room photos are sent automatically after your reply. Set sendRoomPhotos=true ONLY when the customer asks about rooms, stay options, accommodation, or asks to see photos; otherwise false. Do not say you are attaching photos unless sendRoomPhotos is true.'
+      ? '6. Room photos are sent automatically after your reply. Set sendRoomPhotos=true ONLY when the customer asks about rooms, stay options, accommodation, or asks to see room photos for the first time; set it to false if they ask for MORE photos/images of the rooms (a separate template handles that, see knowledge base) or if photos were already sent earlier in the chat; otherwise false. Do not say you are attaching photos unless sendRoomPhotos is true.'
       : '',
     client.documents && client.documents.length > 0
       ? `8. Documents that can be sent automatically after your reply: ${client.documents.map((d) => `"${d.key}" (${d.description})`).join('; ')}. Put a document's key in sendDocuments ONLY when the customer asks for it (or asks for something it clearly answers, e.g. the menu or house rules/terms). Otherwise leave sendDocuments empty. Mention briefly that you are sharing it.`

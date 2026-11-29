@@ -147,6 +147,15 @@ export const DEFAULT_CLIENTS: ClientBotConfig[] = [
         enabled: true,
       },
       {
+        id: 'kb-corbett-7',
+        title: 'More Room Images (Exact Template)',
+        category: 'Rooms',
+        content: "INSTRUCTION: When a guest asks for MORE photos/images/pictures of the rooms (or all room pictures, or a gallery), reply with the TEMPLATE below EXACTLY as written (same lines, same order, same line breaks, nothing added, removed or shortened) and set sendRoomPhotos=false. TEMPLATE:\n\nYou can view pictures of all our rooms here: \n\nPremium Cozy Room \nhttps://drive.google.com/drive/folders/1lHdc-NTq7nlnOS0oVGmy_EGHn8aLvm3A?usp=drive_link\n\nPremium Spacious Room \nhttps://drive.google.com/drive/folders/13DkvdGZqUMjOuQEia370iOofS3Uzq6U7?usp=drive_link\n\n Family Set\n https://drive.google.com/drive/folders/1TqxTVANfc8BHBu9gpwXCvz_-olsSsvh-?usp=sharing\n\nWould you like to check availability for your dates?",
+        sourceType: 'manual',
+        sourceLabel: 'Host',
+        enabled: true,
+      },
+      {
         id: 'kb-corbett-5',
         title: 'How to Reach (Exact Template)',
         category: 'Directions & Access',
