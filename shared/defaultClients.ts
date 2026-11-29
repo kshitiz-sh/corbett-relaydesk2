@@ -21,7 +21,7 @@ export const DEFAULT_CLIENTS: ClientBotConfig[] = [
     businessName: 'The Corbett Rajae Homestay',
     industry: 'Restaurants & Hospitality',
     tagline: 'Peaceful Himalayan forest retreat near Kalagarh Tiger Reserve & Jim Corbett',
-    location: '01, Rathuadhab, Kumaldi, Kalagarh Tiger Reserve, Pauri Garhwal, Uttarakhand 246179, India',
+    location: '01, Rathuadhab, Kalagarh, Tiger Reserve, Jim Corbett National Park, Jharth, Rikhnikhal, Uttarakhand 246179',
     website: 'https://thecorbettrajaehomestay.com/',
     agentName: 'Aarav',
     tone: 'warm',
