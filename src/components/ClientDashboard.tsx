@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   Check,
@@ -64,6 +64,8 @@ export function ClientDashboard({
   const [conversations, setConversations] = useState<ConversationThread[]>([]);
   const [report, setReport] = useState<ClientReportSummary | null>(null);
   const [selectedId, setSelectedId] = useState<string>('');
+  const [mobileThreadOpen, setMobileThreadOpen] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | ConversationStatus>('all');
@@ -110,8 +112,8 @@ export function ClientDashboard({
     );
   }, [client.id, client.chatPreferences]);
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [convRes, repRes] = await Promise.all([
         fetch(`/api/conversations?clientId=${encodeURIComponent(client.id)}`),
@@ -120,13 +122,15 @@ export function ClientDashboard({
       const convData = (await convRes.json()) as { conversations?: ConversationThread[] };
       const repData = (await repRes.json()) as { report?: ClientReportSummary };
       const list = convData.conversations || [];
-      setConversations(list);
+      setConversations((prev) => (JSON.stringify(prev) === JSON.stringify(list) ? prev : list));
       setReport(repData.report || null);
       if (list.length > 0 && !list.some((c) => c.id === selectedId)) {
         setSelectedId(list[0].id);
       }
+    } catch (error) {
+      if (!silent) throw error;
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -135,7 +139,23 @@ export function ClientDashboard({
     setFeedbackBanner(null);
     setReplySuggestions([]);
     setReplyHint('');
+    setMobileThreadOpen(false);
     void loadData();
+  }, [client.id]);
+
+  // Live updates: quietly refresh every 4s while the page is visible, and instantly when the tab regains focus.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void loadData(true);
+    };
+    const timer = window.setInterval(refresh, 4000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
   }, [client.id]);
 
   const filteredConversations = useMemo(() => {
@@ -153,6 +173,12 @@ export function ClientDashboard({
 
   const selectedThread =
     conversations.find((c) => c.id === selectedId) || filteredConversations[0] || null;
+
+  const selectedMessageCount = selectedThread?.messages.length ?? 0;
+  useEffect(() => {
+    const box = messagesEndRef.current?.parentElement;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [selectedThread?.id, selectedMessageCount]);
 
   const bookingThreads = useMemo(
     () => conversations.filter((c) => Boolean(c.bookingSummary)),
@@ -377,7 +403,7 @@ export function ClientDashboard({
       {/* Header Row */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-bold text-slate-900">
+          <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900">
             {client.businessName} — Client Dashboard
           </h1>
           <p className="text-sm text-slate-600 mt-1">
@@ -496,7 +522,7 @@ export function ClientDashboard({
       {subTab === 'chats' && (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[540px]">
           {/* Thread List */}
-          <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col">
+          <div className={`lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-200 flex-col ${mobileThreadOpen ? 'hidden lg:flex' : 'flex'}`}>
             <div className="p-3.5 border-b border-slate-200 space-y-2.5">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -527,7 +553,7 @@ export function ClientDashboard({
               </div>
             </div>
 
-            <div className="flex-1 divide-y divide-slate-200 overflow-y-auto max-h-[480px]">
+            <div className="flex-1 divide-y divide-slate-200 overflow-y-auto max-h-[70vh] lg:max-h-[480px]">
               {loading ? (
                 <div className="p-6 text-xs text-slate-500">Loading conversations...</div>
               ) : filteredConversations.length === 0 ? (
@@ -545,6 +571,7 @@ export function ClientDashboard({
                       type="button"
                       onClick={() => {
                         setSelectedId(conv.id);
+                        setMobileThreadOpen(true);
                         setReplySuggestions([]);
                       }}
                       className={`w-full text-left p-3.5 transition-colors ${
@@ -575,15 +602,22 @@ export function ClientDashboard({
           </div>
 
           {/* Selected Thread Detail */}
-          <div className="lg:col-span-8 flex flex-col min-w-0">
+          <div className={`lg:col-span-8 flex-col min-w-0 ${mobileThreadOpen ? 'flex' : 'hidden lg:flex'}`}>
             {!selectedThread ? (
               <div className="flex-1 flex items-center justify-center p-10 text-sm text-slate-500">
                 Select a WhatsApp conversation on the left to inspect messages or confirm a booking.
               </div>
             ) : (
               <>
-                <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-white">
-                  <div className="min-w-0">
+                <div className="px-3 sm:px-5 py-3 sm:py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-white">
+                  <button
+                    type="button"
+                    onClick={() => setMobileThreadOpen(false)}
+                    className="lg:hidden px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 rounded-lg"
+                  >
+                    ← Chats
+                  </button>
+                  <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <h2 className="font-display text-sm font-semibold text-slate-900 truncate">
                         {selectedThread.customerName}
@@ -657,7 +691,7 @@ export function ClientDashboard({
                   </div>
                 )}
 
-                <div className="whatsapp-wallpaper flex-1 p-5 space-y-3 overflow-y-auto max-h-[380px]">
+                <div className="whatsapp-wallpaper flex-1 p-3 sm:p-5 space-y-3 overflow-y-auto min-h-[40vh] max-h-[58vh] lg:max-h-[380px]">
                   {selectedThread.messages.map((msg) => {
                     const isCustomer = msg.role === 'customer';
                     const isAlert = msg.role === 'alert';
@@ -669,7 +703,7 @@ export function ClientDashboard({
                         className={`flex flex-col ${isCustomer ? 'items-start' : 'items-end'}`}
                       >
                         <div
-                          className={`max-w-[82%] rounded-lg px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${
+                          className={`max-w-[92%] sm:max-w-[82%] rounded-lg px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${
                             isAlert
                               ? 'bg-emerald-900 text-white'
                               : isHost
@@ -704,6 +738,7 @@ export function ClientDashboard({
                       </div>
                     );
                   })}
+                  <div ref={messagesEndRef} />
                 </div>
 
                 {/* AI Reply Suggestion Box */}
