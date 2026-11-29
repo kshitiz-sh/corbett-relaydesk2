@@ -136,7 +136,16 @@ export const DEFAULT_CLIENTS: ClientBotConfig[] = [
         title: 'Booking Links & Location',
         category: 'Bookings',
         content:
-          'Direct booking (website): https://bookingengine.stayflexi.com/?phid=0xodowk8 . Airbnb listings: 2BHK Family Room https://www.airbnb.co.in/h/2bhkfamilyroom ; Premium Spacious Room https://www.airbnb.co.in/h/premiumspaciousroom ; Premium Cozy Room https://www.airbnb.co.in/h/rajaecozyroom . Google Maps location: https://maps.app.goo.gl/Z6yscJWGHaMvBDdC6 . When a guest wants to book or asks how to book, share the direct booking link (and the matching Airbnb link if they prefer Airbnb); also mention the host can confirm on +91 9411561965. When asked for location or directions, share the Google Maps link.',
+          'Direct booking (website): https://bookingengine.stayflexi.com/?phid=0xodowk8 . Airbnb listings: 2BHK Family Room https://www.airbnb.co.in/h/2bhkfamilyroom ; Premium Spacious Room https://www.airbnb.co.in/h/premiumspaciousroom ; Premium Cozy Room https://www.airbnb.co.in/h/rajaecozyroom . Google Maps location: https://maps.app.goo.gl/6CsHoDGwTCy27oBe9?g_st=ic . When a guest wants to book or asks how to book, share the direct booking link (and the matching Airbnb link if they prefer Airbnb); also mention the host can confirm on +91 9411561965. When asked for location or directions, share the Google Maps link.',
+        sourceType: 'manual',
+        sourceLabel: 'Host',
+        enabled: true,
+      },
+      {
+        id: 'kb-corbett-5',
+        title: 'How to Reach (Exact Template)',
+        category: 'Directions & Access',
+        content: "INSTRUCTION: When a guest asks how to reach, directions, route, location, nearest railway station/airport, or how to come from Delhi, reply with the TEMPLATE below EXACTLY as written (same lines, same order, same line breaks, nothing added, removed or shortened, no emojis). TEMPLATE:\n\nHow to Reach ?\n\nLocation - https://maps.app.goo.gl/6CsHoDGwTCy27oBe9?g_st=ic\nAddress -  01, Rathuadhab, Kalagarh, Tiger Reserve, Jim Corbett National Park, Jharth, Rikhnikhal, Uttarakhand 246179\n\nBy Road from Delhi\nThe Corbett Rajae homestay can be reach by road in 6 hours 30 Minutes from Delhi, which is about 264km. Delhi - Meerut - Khatauli - Bijnor - Najibabad - Kotdwara - Dugadda - Dhontiyal - Rathuadhab (The Corbett Rajae Homestay)\n \nBy Bus from Delhi\nThere is a Volvo Bus you can Check on \nhttps://www.abhibus.com\nBy Train from Delhi\nA. Below Train Are from Kotdwara to Delhi\nSidhbali J SH (12037)\n KTW ANVT Exp (14090) \nRuns Daily\nB. Below Are Trains from Delhi to Kotdwara\nSidhbali J SH (12038) -\nKTW ANVT EXP (14089) \nRuns Daily\n \nBy Flight / Air \nThe Nearest Airport to The HOmestay is Jolly Grant Airport, Dehradun, Uttarakhand which is around 163 km From the Homestay and can be covered in 4 hours 30 minutes. After landing one may avail a Taxi or Connect with the host for advance Airport Taxi (Paid).",
         sourceType: 'manual',
         sourceLabel: 'Host',
         enabled: true,
