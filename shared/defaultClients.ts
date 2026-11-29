@@ -29,7 +29,7 @@ export const DEFAULT_CLIENTS: ClientBotConfig[] = [
     operatingHours:
       'Inquiries: Daily 7:00 AM – 10:00 PM IST | Summer Check-in 1:00 PM / Out 11:00 AM | Winter Check-in 2:00 PM / Out 12:00 PM',
     greetingMessage:
-      'Namaste! Welcome to *The Corbett Rajae Homestay* near Kalagarh Tiger Reserve, Jim Corbett. I can help you with room availability, seasonal rates, home-cooked Pahadi meals, or jungle safari bookings. How can I assist you today?',
+      "Dear Guest,\nGreetings from The Corbett Rajae Homestay - North Jim Corbett National Park!!\n\nThanks for reaching out to us. \n\nDirect booking Link - https://bookingengine.stayflexi.com/?phid=0xodowk8\n\nPlease let us know the below details to assist you better: \n- Your Name:\n- Email ID:\n- No of Adults:\n- No & Age of Children:\n- Check In and Check Out Date:\n\n--\nThanks & Regards,\nRajae Homestay Team,\nThe Corbett Rajae Homestay-Jim Corbett\n\nInstagram - https://www.instagram.com/rajae.homestay/",
     fallbackMessage:
       'Let me connect you directly with our property host on +91 9411561965 so we can confirm exact dates, custom group rates, or safari permits for you.',
     services: [

@@ -927,6 +927,16 @@ export function createApiApp(): Express {
 
       const aiResult = await generateBotReply(client, incomingText.trim(), history);
 
+      // Greetings use the host's exact welcome template (first contact, or a plain "hi/hello").
+      const isPlainGreeting = /^\s*(hi+|hello+|hey+|hlo+|helo|namaste|good\s*(morning|afternoon|evening)|hi there)\W*$/i.test(incomingText);
+      if (
+        client.greetingMessage?.trim() &&
+        aiResult.intent === 'greeting' &&
+        (isPlainGreeting || !history.some((m) => m.role === 'assistant'))
+      ) {
+        aiResult.reply = client.greetingMessage;
+      }
+
       const resolvedPhoneNumberId = resolveWhatsAppPhoneNumberId(
         client.whatsappPhoneNumberId,
         metadataPhoneId,
