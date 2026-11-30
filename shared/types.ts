@@ -64,6 +64,8 @@ export interface ClientBotConfig {
   /** Photos sent automatically on WhatsApp when a guest asks about rooms (public https URLs). */
   /** WhatsApp number (with country code) that receives a short summary whenever a guest shows booking interest. */
   leadAlertPhone?: string;
+  /** Automatic reminder for guests who showed interest but went quiet. */
+  followUp?: { enabled: boolean; message: string; delayHours?: number };
   roomImages?: RoomImage[];
   /** PDFs (menu, house rules) sent as WhatsApp documents when a guest asks for them. */
   documents?: ClientDocument[];

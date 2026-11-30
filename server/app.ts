@@ -654,6 +654,77 @@ export function createApiApp(): Express {
     }
   });
 
+  // --- Follow-up reminders (called every ~15 min by a scheduler with x-cron-secret) ---
+  const runFollowUps = async (req: Request, res: Response) => {
+    const configured = process.env.CRON_SECRET?.trim() || '';
+    const provided = (req.header('x-cron-secret') || '').trim();
+    if (
+      configured.length < 24 ||
+      configured.length !== provided.length ||
+      !crypto.timingSafeEqual(Buffer.from(configured), Buffer.from(provided))
+    ) {
+      res.status(401).json({ error: 'Unauthorized.' });
+      return;
+    }
+    try {
+      const now = Date.now();
+      const istHour = Number(
+        new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }).format(new Date(now)),
+      );
+      // Only send between 9 AM and 9 PM IST.
+      if (istHour < 9 || istHour >= 21) {
+        res.json({ sent: 0, skipped: 'quiet hours' });
+        return;
+      }
+      let sent = 0;
+      let checked = 0;
+      const clients = await listClients();
+      for (const client of clients) {
+        const cfg = client.followUp;
+        if (!cfg?.enabled || !cfg.message?.trim()) continue;
+        // WhatsApp only allows free-form messages within 24h of the guest's last message.
+        const delayMs = Math.min(Math.max(cfg.delayHours ?? 20, 1), 23) * 3600 * 1000;
+        const windowMs = 23.75 * 3600 * 1000;
+        const phoneId = resolveWhatsAppPhoneNumberId(client.whatsappPhoneNumberId);
+        const threads = await listConversations(client.id);
+        for (const thread of threads) {
+          if (thread.channel !== 'whatsapp-webhook' || thread.botPaused) continue;
+          if (thread.status === 'booked' || thread.status === 'resolved') continue;
+          if (thread.bookingSummary?.bookingStatus === 'confirmed') continue;
+          const msgs = thread.messages.filter((m) => m.role !== 'alert');
+          const last = msgs[msgs.length - 1];
+          if (!last || last.role === 'customer') continue; // guest wrote last: bot/host still owes a reply
+          const lastCustomer = [...msgs].reverse().find((m) => m.role === 'customer');
+          if (!lastCustomer) continue;
+          const age = now - new Date(lastCustomer.timestamp).getTime();
+          if (age < delayMs || age > windowMs) continue;
+          checked += 1;
+          const engaged = msgs.some((m) => m.role === 'assistant' && m.intent && m.intent !== 'greeting' && m.intent !== 'follow-up');
+          if (!engaged) continue;
+          const alreadySent = thread.messages.some(
+            (m) => m.id.startsWith('msg-followup-') && new Date(m.timestamp).getTime() > new Date(lastCustomer.timestamp).getTime(),
+          );
+          if (alreadySent) continue;
+          const delivery = await sendWhatsAppCloudReply(phoneId, thread.customerPhone, cfg.message.trim());
+          await appendMessageToConversation(thread.id, {
+            id: `msg-followup-${now}-${sent}`,
+            role: 'assistant',
+            text: cfg.message.trim(),
+            timestamp: new Date().toISOString(),
+            intent: 'follow-up',
+            deliveryStatus: delivery.sent ? 'graph-api-sent' : 'failed',
+          });
+          if (delivery.sent) sent += 1;
+        }
+      }
+      res.json({ sent, checked });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Follow-up run failed.' });
+    }
+  };
+  app.get('/api/cron/follow-ups', runFollowUps);
+  app.post('/api/cron/follow-ups', runFollowUps);
+
   app.post('/api/conversations/:id/send-template', async (req, res) => {
     try {
       const { templateId } = req.body as { templateId?: string };

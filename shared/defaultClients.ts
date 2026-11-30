@@ -4,6 +4,7 @@ export const DEFAULT_CLIENTS: ClientBotConfig[] = [
   {
     id: 'cli-corbett-rajae-homestay',
     slug: 'corbett-rajae-homestay',
+    followUp: { enabled: true, delayHours: 20, message: "Hey! 😊\n\nAre you still planning your visit to Jim Corbett?\n\nJust checking in to see if we can help you with your stay dates or any other details.\n\nWould love to welcome you to Rajae! 🍁\n\nDirect booking link - https://bookingengine.stayflexi.com/?phid=0xodowk8" },
     leadAlertPhone: '919761599864',
     propertyImages: [
       { url: 'https://corbett-rajae-relaydesk.vercel.app/property/property-exterior.jpg', caption: 'The Corbett Rajae Homestay' },
