@@ -68,6 +68,8 @@ export interface ClientBotConfig {
   followUp?: { enabled: boolean; message: string; delayHours?: number };
   /** Approved WhatsApp template used to open a chat with a brand-new number (outside the 24h window). */
   greetingTemplate?: { name: string; language: string };
+  /** Approved template for offers: {{1}} = guest name, {{2}} = offer text. `body` is the same text with placeholders (used to show the sent message in chat). */
+  bulkTemplate?: { name: string; language: string; body: string };
   roomImages?: RoomImage[];
   /** PDFs (menu, house rules) sent as WhatsApp documents when a guest asks for them. */
   documents?: ClientDocument[];

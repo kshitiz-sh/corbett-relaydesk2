@@ -175,6 +175,7 @@ async function sendWhatsAppCloudTemplate(
   recipientPhone: string,
   templateName: string,
   languageCode: string,
+  bodyParams: string[] = [],
 ): Promise<{ sent: boolean; detail: string }> {
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
   const to = recipientPhone.replace(/[^\d]/g, '');
@@ -187,7 +188,13 @@ async function sendWhatsAppCloudTemplate(
         messaging_product: 'whatsapp',
         to,
         type: 'template',
-        template: { name: templateName, language: { code: languageCode } },
+        template: {
+          name: templateName,
+          language: { code: languageCode },
+          ...(bodyParams.length
+            ? { components: [{ type: 'body', parameters: bodyParams.map((text) => ({ type: 'text', text: text.replace(/[\r\n\t]+/g, ' ').slice(0, 900) })) }] }
+            : {}),
+        },
       }),
     });
     const body = (await response.text()).slice(0, 300);
@@ -792,6 +799,74 @@ export function createApiApp(): Express {
       res.json({ conversation, delivery: { sent: result.sent, mode, detail: result.detail } });
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to start chat.' });
+    }
+  });
+
+  // Send an offer to a small list of numbers (each becomes its own chat; replies go to the bot).
+  app.post('/api/conversations/bulk', async (req, res) => {
+    try {
+      const { clientId, numbers, offerText } = req.body as {
+        clientId?: string;
+        numbers?: Array<{ phone?: string; name?: string }>;
+        offerText?: string;
+      };
+      if (!clientId || !requireClientAccess(req, res, clientId)) return;
+      const offer = String(offerText || '').trim();
+      if (!offer || offer.length > 600) {
+        res.status(400).json({ error: 'Offer text is required (max 600 characters).' });
+        return;
+      }
+      const client = await getClientById(clientId);
+      if (!client) {
+        res.status(404).json({ error: 'Client not found.' });
+        return;
+      }
+      const seen = new Set<string>();
+      const targets: Array<{ phone: string; name: string }> = [];
+      for (const entry of numbers || []) {
+        let digits = String(entry.phone || '').replace(/\D/g, '').replace(/^0+/, '');
+        if (digits.length === 10) digits = `91${digits}`;
+        if (digits.length < 11 || digits.length > 15 || seen.has(digits)) continue;
+        seen.add(digits);
+        targets.push({ phone: digits, name: String(entry.name || '').trim() });
+      }
+      if (targets.length === 0) {
+        res.status(400).json({ error: 'No valid phone numbers found.' });
+        return;
+      }
+      if (targets.length > 20) {
+        res.status(400).json({ error: 'Please send to at most 20 numbers at a time.' });
+        return;
+      }
+      const phoneId = resolveWhatsAppPhoneNumberId(client.whatsappPhoneNumberId);
+      const tpl = client.bulkTemplate;
+      const results: Array<{ phone: string; sent: boolean; detail?: string }> = [];
+      for (let i = 0; i < targets.length; i += 4) {
+        const batch = targets.slice(i, i + 4);
+        const done = await Promise.all(
+          batch.map(async (t) => {
+            const displayName = t.name || 'there';
+            const text = tpl
+              ? tpl.body.replace('{{1}}', displayName).replace('{{2}}', offer)
+              : `Hello ${displayName}! 🍁 ${offer}`;
+            const result = tpl?.name
+              ? await sendWhatsAppCloudTemplate(phoneId, t.phone, tpl.name, tpl.language || 'en', [displayName, offer])
+              : await sendWhatsAppCloudReply(phoneId, t.phone, text);
+            await startOutboundConversation({
+              clientId,
+              customerPhone: t.phone,
+              customerName: t.name || undefined,
+              text,
+              deliveryStatus: result.sent ? 'graph-api-sent' : process.env.WHATSAPP_ACCESS_TOKEN ? 'failed' : 'simulated',
+            });
+            return { phone: t.phone, sent: result.sent, detail: result.sent ? undefined : String(result.detail || '').slice(0, 120) };
+          }),
+        );
+        results.push(...done);
+      }
+      res.json({ total: results.length, sent: results.filter((r) => r.sent).length, results, usedTemplate: Boolean(tpl?.name) });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Bulk send failed.' });
     }
   });
 

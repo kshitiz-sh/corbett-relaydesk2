@@ -70,6 +70,11 @@ export function ClientDashboard({
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | ConversationStatus>('all');
   const [hostReply, setHostReply] = useState('');
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkNumbers, setBulkNumbers] = useState('');
+  const [bulkOffer, setBulkOffer] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkResult, setBulkResult] = useState('');
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [newChatPhone, setNewChatPhone] = useState('');
   const [newChatName, setNewChatName] = useState('');
@@ -279,6 +284,48 @@ export function ClientDashboard({
       }
     } finally {
       setSendingHostReply(false);
+    }
+  };
+
+  const handleBulkSend = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (bulkBusy) return;
+    const numbers = bulkNumbers
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const [phone, ...rest] = line.split(',');
+        return { phone: phone.trim(), name: rest.join(',').trim() };
+      });
+    if (numbers.length === 0 || !bulkOffer.trim()) return;
+    if (!window.confirm(`Send this offer to ${numbers.length} number(s)? Only message people who agreed to hear from you.`)) return;
+    setBulkBusy(true);
+    setBulkResult('');
+    try {
+      const res = await fetch('/api/conversations/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId: client.id, numbers, offerText: bulkOffer }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBulkResult(data.error || 'Could not send.');
+        return;
+      }
+      const failed = (data.results || []).filter((r: { sent: boolean }) => !r.sent);
+      setBulkResult(
+        `Sent ${data.sent} of ${data.total}.` +
+          (failed.length
+            ? ` Failed: ${failed.map((r: { phone: string }) => r.phone).join(', ')}.` +
+              (data.usedTemplate ? '' : ' (No approved offer template yet: only people who messaged in the last 24h can receive this.)')
+            : ''),
+      );
+      await loadData(true);
+    } catch {
+      setBulkResult('Network error. Please try again.');
+    } finally {
+      setBulkBusy(false);
     }
   };
 
@@ -594,6 +641,40 @@ export function ClientDashboard({
               >
                 {newChatOpen ? 'Close' : '+ New chat'}
               </button>
+              <button
+                type="button"
+                onClick={() => setBulkOpen((v) => !v)}
+                className="w-full px-3 py-2 text-xs font-medium text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg"
+              >
+                {bulkOpen ? 'Close offer sender' : '📣 Send offer to many'}
+              </button>
+              {bulkOpen && (
+                <form onSubmit={(e) => void handleBulkSend(e)} className="space-y-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+                  <textarea
+                    value={bulkNumbers}
+                    onChange={(e) => setBulkNumbers(e.target.value)}
+                    rows={5}
+                    placeholder={'One per line (max 20):\n98XXXXXXXX, Rahul\n97XXXXXXXX, Priya'}
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+                  />
+                  <textarea
+                    value={bulkOffer}
+                    onChange={(e) => setBulkOffer(e.target.value)}
+                    rows={3}
+                    maxLength={600}
+                    placeholder="Offer text, e.g. 10% off stays till 31 Dec. Book: https://bookingengine.stayflexi.com/?phid=0xodowk8"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+                  />
+                  <button
+                    type="submit"
+                    disabled={bulkBusy || !bulkNumbers.trim() || !bulkOffer.trim()}
+                    className="w-full px-3 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 rounded-lg"
+                  >
+                    {bulkBusy ? 'Sending...' : 'Send offer'}
+                  </button>
+                  {bulkResult && <p className="text-[11px] text-slate-700">{bulkResult}</p>}
+                </form>
+              )}
               {newChatOpen && (
                 <form onSubmit={(e) => void handleStartChat(e)} className="space-y-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
                   <input
