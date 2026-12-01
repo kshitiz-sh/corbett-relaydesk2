@@ -70,6 +70,17 @@ export function ClientDashboard({
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | ConversationStatus>('all');
   const [hostReply, setHostReply] = useState('');
+  const [alertsOn, setAlertsOn] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('relaydesk_alerts') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const alertsOnRef = useRef(alertsOn);
+  const seenCustomerMsgRef = useRef<Map<string, string> | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const baseTitleRef = useRef<string>(typeof document !== 'undefined' ? document.title : '');
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkNumbers, setBulkNumbers] = useState('');
   const [bulkOffer, setBulkOffer] = useState('');
@@ -122,6 +133,84 @@ export function ClientDashboard({
     );
   }, [client.id, client.chatPreferences]);
 
+  const playBeep = () => {
+    try {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = audioCtxRef.current || new Ctx();
+      audioCtxRef.current = ctx;
+      if (ctx.state === 'suspended') void ctx.resume();
+      [880, 1175].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.16);
+        gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + i * 0.16 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.16 + 0.15);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.16);
+        osc.stop(ctx.currentTime + i * 0.16 + 0.16);
+      });
+    } catch {
+      /* sound is optional */
+    }
+  };
+
+  const notifyNewMessages = (list: ConversationThread[]) => {
+    const latest = new Map<string, string>();
+    const fresh: Array<{ name: string; text: string }> = [];
+    const previous = seenCustomerMsgRef.current;
+    for (const conv of list) {
+      const lastCustomer = [...conv.messages].reverse().find((m) => m.role === 'customer');
+      if (!lastCustomer) continue;
+      latest.set(conv.id, lastCustomer.id);
+      if (previous && previous.get(conv.id) !== lastCustomer.id) {
+        fresh.push({ name: conv.customerName, text: lastCustomer.text });
+      }
+    }
+    seenCustomerMsgRef.current = latest;
+    if (fresh.length === 0 || !alertsOnRef.current) return;
+    playBeep();
+    if (document.hidden) {
+      document.title = `(${fresh.length}) New WhatsApp message`;
+      try {
+        if ('Notification' in window && Notification.permission === 'granted') {
+          const first = fresh[0];
+          new Notification(`New message from ${first.name}`, { body: first.text.slice(0, 120) });
+        }
+      } catch {
+        /* notifications are optional */
+      }
+    }
+  };
+
+  const toggleAlerts = () => {
+    const next = !alertsOn;
+    setAlertsOn(next);
+    alertsOnRef.current = next;
+    try {
+      localStorage.setItem('relaydesk_alerts', next ? 'on' : 'off');
+    } catch {
+      /* ignore */
+    }
+    if (next) {
+      playBeep(); // also unlocks audio on phones
+      try {
+        if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
+      } catch {
+        /* ignore */
+      }
+    }
+  };
+
+  useEffect(() => {
+    const restoreTitle = () => {
+      if (!document.hidden) document.title = baseTitleRef.current;
+    };
+    document.addEventListener('visibilitychange', restoreTitle);
+    return () => document.removeEventListener('visibilitychange', restoreTitle);
+  }, []);
+
   const loadData = async (silent = false) => {
     if (!silent) setLoading(true);
     try {
@@ -132,6 +221,7 @@ export function ClientDashboard({
       const convData = (await convRes.json()) as { conversations?: ConversationThread[] };
       const repData = (await repRes.json()) as { report?: ClientReportSummary };
       const list = convData.conversations || [];
+      notifyNewMessages(list);
       setConversations((prev) => (JSON.stringify(prev) === JSON.stringify(list) ? prev : list));
       setReport(repData.report || null);
       if (list.length > 0) {
@@ -634,6 +724,17 @@ export function ClientDashboard({
           {/* Thread List */}
           <div className={`lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-200 flex-col ${mobileThreadOpen ? 'hidden lg:flex' : 'flex'}`}>
             <div className="p-3.5 border-b border-slate-200 space-y-2.5">
+              <button
+                type="button"
+                onClick={toggleAlerts}
+                className={`w-full px-3 py-1.5 text-[11px] font-medium rounded-lg border ${
+                  alertsOn
+                    ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
+                    : 'text-slate-600 bg-white border-slate-200'
+                }`}
+              >
+                {alertsOn ? '🔔 New-message alerts: On' : '🔕 New-message alerts: Off'}
+              </button>
               <button
                 type="button"
                 onClick={() => setNewChatOpen((v) => !v)}
