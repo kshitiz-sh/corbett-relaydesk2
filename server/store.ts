@@ -618,6 +618,40 @@ async function saveConversationRow(thread: ConversationThread): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+export async function startOutboundConversation(params: {
+  clientId: string;
+  customerPhone: string;
+  customerName?: string;
+  text: string;
+  deliveryStatus: 'graph-api-sent' | 'simulated' | 'failed';
+}): Promise<ConversationThread> {
+  const nowIso = new Date().toISOString();
+  const message: ChatMessageRecord = {
+    id: `msg-out-${Date.now()}`,
+    role: 'assistant',
+    text: params.text,
+    timestamp: nowIso,
+    intent: 'greeting',
+    deliveryStatus: params.deliveryStatus,
+  };
+  const existing = await getConversationByCustomer(params.clientId, params.customerPhone);
+  const thread: ConversationThread = existing
+    ? { ...existing, lastMessageAt: nowIso, messages: [...existing.messages, message].slice(-60) }
+    : {
+        id: `conv-${Date.now()}`,
+        clientId: params.clientId,
+        customerName: params.customerName || params.customerPhone,
+        customerPhone: params.customerPhone,
+        channel: 'whatsapp-webhook',
+        status: 'active',
+        botPaused: false,
+        lastMessageAt: nowIso,
+        messages: [message],
+      };
+  await saveConversationRow(thread);
+  return thread;
+}
+
 export async function recordConversationExchange(params: {
   clientId: string;
   customerPhone: string;

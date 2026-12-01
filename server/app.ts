@@ -19,6 +19,7 @@ import {
   getWebhookLogs,
   listClients,
   listConversations,
+  startOutboundConversation,
   recordConversationExchange,
   updateClient,
   updateConversationFields,
@@ -166,6 +167,33 @@ async function sendWhatsAppCloudImage(
   } catch (error) {
     console.error('WhatsApp image send error:', error);
     return false;
+  }
+}
+
+async function sendWhatsAppCloudTemplate(
+  phoneNumberId: string,
+  recipientPhone: string,
+  templateName: string,
+  languageCode: string,
+): Promise<{ sent: boolean; detail: string }> {
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
+  const to = recipientPhone.replace(/[^\d]/g, '');
+  if (!accessToken || !phoneNumberId || !to) return { sent: false, detail: 'WhatsApp is not configured.' };
+  try {
+    const response = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to,
+        type: 'template',
+        template: { name: templateName, language: { code: languageCode } },
+      }),
+    });
+    const body = (await response.text()).slice(0, 300);
+    return { sent: response.ok, detail: response.ok ? 'Template sent.' : body };
+  } catch (error) {
+    return { sent: false, detail: error instanceof Error ? error.message : 'Network error.' };
   }
 }
 
@@ -722,6 +750,50 @@ export function createApiApp(): Express {
   };
   app.get('/api/cron/follow-ups', runFollowUps);
   app.post('/api/cron/follow-ups', runFollowUps);
+
+  // Start a chat with a brand-new number: the bot sends the greeting, then continues the chat when the guest replies.
+  app.post('/api/conversations/start', async (req, res) => {
+    try {
+      const { clientId, phone, name } = req.body as { clientId?: string; phone?: string; name?: string };
+      if (!clientId || !requireClientAccess(req, res, clientId)) return;
+      let digits = String(phone || '').replace(/\D/g, '').replace(/^0+/, '');
+      if (digits.length === 10) digits = `91${digits}`;
+      if (digits.length < 11 || digits.length > 15) {
+        res.status(400).json({ error: 'Enter a valid phone number with country code (e.g. 9198XXXXXXXX).' });
+        return;
+      }
+      const client = await getClientById(clientId);
+      if (!client) {
+        res.status(404).json({ error: 'Client not found.' });
+        return;
+      }
+      const greeting = (client.greetingMessage || '').trim();
+      if (!greeting) {
+        res.status(400).json({ error: 'Set a greeting message first.' });
+        return;
+      }
+      const phoneId = resolveWhatsAppPhoneNumberId(client.whatsappPhoneNumberId);
+      const tpl = client.greetingTemplate;
+      let mode: 'template' | 'text' = 'text';
+      let result: { sent: boolean; detail?: string };
+      if (tpl?.name) {
+        mode = 'template';
+        result = await sendWhatsAppCloudTemplate(phoneId, digits, tpl.name, tpl.language || 'en');
+      } else {
+        result = await sendWhatsAppCloudReply(phoneId, digits, greeting);
+      }
+      const conversation = await startOutboundConversation({
+        clientId,
+        customerPhone: digits,
+        customerName: name?.trim() || undefined,
+        text: greeting,
+        deliveryStatus: result.sent ? 'graph-api-sent' : process.env.WHATSAPP_ACCESS_TOKEN ? 'failed' : 'simulated',
+      });
+      res.json({ conversation, delivery: { sent: result.sent, mode, detail: result.detail } });
+    } catch (error) {
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to start chat.' });
+    }
+  });
 
   app.post('/api/conversations/:id/send-template', async (req, res) => {
     try {

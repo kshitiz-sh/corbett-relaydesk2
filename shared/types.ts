@@ -66,6 +66,8 @@ export interface ClientBotConfig {
   leadAlertPhone?: string;
   /** Automatic reminder for guests who showed interest but went quiet. */
   followUp?: { enabled: boolean; message: string; delayHours?: number };
+  /** Approved WhatsApp template used to open a chat with a brand-new number (outside the 24h window). */
+  greetingTemplate?: { name: string; language: string };
   roomImages?: RoomImage[];
   /** PDFs (menu, house rules) sent as WhatsApp documents when a guest asks for them. */
   documents?: ClientDocument[];

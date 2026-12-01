@@ -70,6 +70,11 @@ export function ClientDashboard({
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | ConversationStatus>('all');
   const [hostReply, setHostReply] = useState('');
+  const [newChatOpen, setNewChatOpen] = useState(false);
+  const [newChatPhone, setNewChatPhone] = useState('');
+  const [newChatName, setNewChatName] = useState('');
+  const [newChatBusy, setNewChatBusy] = useState(false);
+  const [newChatMessage, setNewChatMessage] = useState('');
   const [sendingHostReply, setSendingHostReply] = useState(false);
   const [replyHint, setReplyHint] = useState('');
   const [suggestingReply, setSuggestingReply] = useState(false);
@@ -274,6 +279,43 @@ export function ClientDashboard({
       }
     } finally {
       setSendingHostReply(false);
+    }
+  };
+
+  const handleStartChat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newChatBusy || !newChatPhone.trim()) return;
+    setNewChatBusy(true);
+    setNewChatMessage('');
+    try {
+      const res = await fetch('/api/conversations/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId: client.id, phone: newChatPhone, name: newChatName }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setNewChatMessage(data.error || 'Could not start the chat.');
+        return;
+      }
+      await loadData(true);
+      setSelectedId(data.conversation.id);
+      setMobileThreadOpen(true);
+      if (data.delivery?.sent) {
+        setNewChatPhone('');
+        setNewChatName('');
+        setNewChatOpen(false);
+      } else {
+        setNewChatMessage(
+          data.delivery?.mode === 'text'
+            ? 'WhatsApp did not deliver the greeting. For a brand-new number, an approved greeting template is required.'
+            : `WhatsApp did not deliver the template: ${String(data.delivery?.detail || '').slice(0, 160)}`,
+        );
+      }
+    } catch {
+      setNewChatMessage('Network error. Please try again.');
+    } finally {
+      setNewChatBusy(false);
     }
   };
 
@@ -545,6 +587,39 @@ export function ClientDashboard({
           {/* Thread List */}
           <div className={`lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-200 flex-col ${mobileThreadOpen ? 'hidden lg:flex' : 'flex'}`}>
             <div className="p-3.5 border-b border-slate-200 space-y-2.5">
+              <button
+                type="button"
+                onClick={() => setNewChatOpen((v) => !v)}
+                className="w-full px-3 py-2 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg"
+              >
+                {newChatOpen ? 'Close' : '+ New chat'}
+              </button>
+              {newChatOpen && (
+                <form onSubmit={(e) => void handleStartChat(e)} className="space-y-2 p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+                  <input
+                    type="tel"
+                    value={newChatPhone}
+                    onChange={(e) => setNewChatPhone(e.target.value)}
+                    placeholder="Phone number (e.g. 98XXXXXXXX)"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+                  />
+                  <input
+                    type="text"
+                    value={newChatName}
+                    onChange={(e) => setNewChatName(e.target.value)}
+                    placeholder="Guest name (optional)"
+                    className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+                  />
+                  <button
+                    type="submit"
+                    disabled={newChatBusy || !newChatPhone.trim()}
+                    className="w-full px-3 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 rounded-lg"
+                  >
+                    {newChatBusy ? 'Sending...' : 'Send greeting & start chat'}
+                  </button>
+                  {newChatMessage && <p className="text-[11px] text-amber-700">{newChatMessage}</p>}
+                </form>
+              )}
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
