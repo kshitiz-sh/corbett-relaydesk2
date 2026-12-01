@@ -699,8 +699,6 @@ export function createApiApp(): Express {
           const age = now - new Date(lastCustomer.timestamp).getTime();
           if (age < delayMs || age > windowMs) continue;
           checked += 1;
-          const engaged = msgs.some((m) => m.role === 'assistant' && m.intent && m.intent !== 'greeting' && m.intent !== 'follow-up');
-          if (!engaged) continue;
           const alreadySent = thread.messages.some(
             (m) => m.id.startsWith('msg-followup-') && new Date(m.timestamp).getTime() > new Date(lastCustomer.timestamp).getTime(),
           );
