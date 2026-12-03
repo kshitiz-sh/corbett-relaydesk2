@@ -50,6 +50,75 @@ function isTransientAiError(err: unknown): boolean {
  * budget so the serverless function and WhatsApp webhook do not time out).
  * 429 on the main model is not retried (it only burns more quota).
  */
+// Calls one model; if it has not answered after `hedgeAfterMs`, fires a second identical call and takes whichever
+// succeeds first. This keeps replies fast when Gemini has a slow moment. Gives up after `timeoutMs`.
+function hedgedGenerate(
+  ai: GoogleGenAI,
+  params: GenerateParams,
+  hedgeAfterMs = 4000,
+  timeoutMs = 10000,
+): Promise<Awaited<ReturnType<GoogleGenAI['models']['generateContent']>>> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let failures = 0;
+    let started = 1;
+    let lastError: unknown;
+    const finishError = (err: unknown) => {
+      lastError = err;
+      failures += 1;
+      if (!settled && failures >= started && started >= 2) {
+        settled = true;
+        clearTimeout(hedgeTimer);
+        clearTimeout(deadline);
+        reject(lastError);
+      }
+    };
+    const run = () =>
+      ai.models.generateContent(params).then(
+        (result) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(hedgeTimer);
+          clearTimeout(deadline);
+          resolve(result);
+        },
+        (err) => {
+          // A non-transient error (e.g. bad request) will fail the same way again: stop right away.
+          if (!settled && !isTransientAiError(err)) {
+            settled = true;
+            clearTimeout(hedgeTimer);
+            clearTimeout(deadline);
+            reject(err);
+            return;
+          }
+          if (!settled && started < 2) {
+            // First call failed fast: retry once right away instead of waiting for the hedge timer.
+            started = 2;
+            clearTimeout(hedgeTimer);
+            lastError = err;
+            failures += 1;
+            run();
+            return;
+          }
+          finishError(err);
+        },
+      );
+    const hedgeTimer = setTimeout(() => {
+      if (!settled && started < 2) {
+        started = 2;
+        run();
+      }
+    }, hedgeAfterMs);
+    const deadline = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        reject(lastError ?? new Error('503 AI request timed out'));
+      }
+    }, timeoutMs);
+    run();
+  });
+}
+
 async function generateWithRetry(ai: GoogleGenAI, params: Omit<GenerateParams, 'model'>) {
   const startedAt = Date.now();
   const TIME_BUDGET_MS = 18000;
@@ -58,23 +127,20 @@ async function generateWithRetry(ai: GoogleGenAI, params: Omit<GenerateParams, '
   const { thinkingConfig: _ignored, ...fallbackConfig } = (params.config ?? {}) as Record<string, unknown>;
   const backupConfig = fallbackConfig as GenerateParams['config'];
 
-  for (let round = 0; round < 2; round++) {
+  try {
+    return await hedgedGenerate(ai, { ...params, model: PRIMARY_MODEL });
+  } catch (err) {
+    lastError = err;
+    if (!isTransientAiError(err)) throw err;
+  }
+  for (const model of FALLBACK_MODELS) {
+    if (Date.now() - startedAt > TIME_BUDGET_MS) throw lastError;
     try {
-      return await ai.models.generateContent({ ...params, model: PRIMARY_MODEL });
+      return await hedgedGenerate(ai, { ...params, model, config: backupConfig }, 4000, 8000);
     } catch (err) {
       lastError = err;
-      if (!isTransientAiError(err)) throw err;
+      console.error(`Gemini fallback model ${model} failed:`, errorText(err).slice(0, 300));
     }
-    for (const model of FALLBACK_MODELS) {
-      if (Date.now() - startedAt > TIME_BUDGET_MS) throw lastError;
-      try {
-        return await ai.models.generateContent({ ...params, model, config: backupConfig });
-      } catch (err) {
-        console.error(`Gemini fallback model ${model} failed:`, errorText(err).slice(0, 300));
-      }
-    }
-    if (Date.now() - startedAt > TIME_BUDGET_MS) break;
-    await new Promise((resolve) => setTimeout(resolve, 2000));
   }
   throw lastError;
 }

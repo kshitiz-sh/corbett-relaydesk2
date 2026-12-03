@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express, { type Express, type Request, type Response } from 'express';
 import JSZip from 'jszip';
-import type { ClientBotConfig } from '../shared/types.ts';
+import type { ClientBotConfig, SimulationResponse } from '../shared/types.ts';
 import {
   addWebhookLog,
   appendMessageToConversation,
@@ -1215,7 +1215,26 @@ export function createApiApp(): Express {
         .slice(-10)
         .map((m) => ({ role: m.role, text: m.text }));
 
-      const aiResult = await generateBotReply(client, incomingText.trim(), history);
+      // Fast path: plain greetings and short "room details"-style asks need no AI call (instant, and immune to AI slowness).
+      const textNow = incomingText.trim();
+      const plainGreetingNow = /^\s*(hi+|hello+|hey+|hlo+|helo|namaste|good\s*(morning|afternoon|evening)|hi there)\W*$/i.test(textNow);
+      const shortRoomAsk =
+        textNow.split(/\s+/).length <= 4 &&
+        /\b(rooms?|tariff|rates?|prices?|pricing|cost|photos?|pics?|pictures?|images?)\b/i.test(textNow) &&
+        !/\b(more|all|drive|menu|food|meals?|rules?|terms|polic(y|ies)|location|reach|direction|booking|wifi|wi-fi|safari)\b/i.test(textNow);
+      const fastBase = { handoffTriggered: false, handoffReason: '', quickReplies: [] as string[], sourcesUsed: [] as string[], latencyMs: 0 };
+      const aiResult: SimulationResponse =
+        client.greetingMessage?.trim() && plainGreetingNow
+          ? { ...fastBase, reply: client.greetingMessage, intent: 'greeting' }
+          : client.roomImages?.length && shortRoomAsk
+            ? {
+                ...fastBase,
+                reply:
+                  'We offer Premium Cozy Room (₹2,500), Premium Spacious Room (₹3,500) and Family 2 Room Set (₹7,000), all with breakfast. Book directly: https://bookingengine.stayflexi.com/?phid=0xodowk8',
+                intent: 'faq',
+                sendRoomPhotos: true,
+              }
+            : await generateBotReply(client, textNow, history);
 
       // Greetings use the host's exact welcome template (first contact, or a plain "hi/hello").
       const isPlainGreeting = /^\s*(hi+|hello+|hey+|hlo+|helo|namaste|good\s*(morning|afternoon|evening)|hi there)\W*$/i.test(incomingText);
