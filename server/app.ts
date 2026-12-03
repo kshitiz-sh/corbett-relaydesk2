@@ -1217,11 +1217,11 @@ export function createApiApp(): Express {
 
       // Fast path: plain greetings and short "room details"-style asks need no AI call (instant, and immune to AI slowness).
       const textNow = incomingText.trim();
-      const plainGreetingNow = /^\s*(hi+|hello+|hey+|hlo+|helo|namaste|good\s*(morning|afternoon|evening)|hi there)\W*$/i.test(textNow);
+      const plainGreetingNow = /^\s*(hi+|hello+|hey+|hlo+|helo|namaste|namaskar|pranam|good\s*(morning|afternoon|evening)|hi there|नमस्ते|नमस्कार|प्रणाम|हैलो|हेलो|हाय|हाई)\W*$/i.test(textNow);
       const shortRoomAsk =
         textNow.split(/\s+/).length <= 4 &&
-        /\b(rooms?|tariff|rates?|prices?|pricing|cost|photos?|pics?|pictures?|images?)\b/i.test(textNow) &&
-        !/\b(more|all|drive|menu|food|meals?|rules?|terms|polic(y|ies)|location|reach|direction|booking|wifi|wi-fi|safari)\b/i.test(textNow);
+        (/\b(rooms?|kamra|kamre|kamron|tariff|rates?|prices?|pricing|cost|kiraya|bhada|daam|kimat|photos?|pics?|pictures?|images?|tasveer)\b/i.test(textNow) || /कमरा|कमरे|किराया|रेट|कीमत|तस्वीर|फोटो/.test(textNow)) &&
+        !(/\b(more|all|aur|zyada|jyada|drive|menu|food|khana|khane|meals?|rules?|niyam|terms|polic(y|ies)|location|reach|pahunch|raasta|rasta|direction|booking|wifi|wi-fi|safari|pata|address)\b/i.test(textNow) || /और|ज्यादा|ज़्यादा|खाना|मेनू|नियम|रास्ता|पहुंच|पता|लोकेशन|बुकिंग/.test(textNow));
       const fastBase = { handoffTriggered: false, handoffReason: '', quickReplies: [] as string[], sourcesUsed: [] as string[], latencyMs: 0 };
       const aiResult: SimulationResponse =
         client.greetingMessage?.trim() && plainGreetingNow
@@ -1237,7 +1237,7 @@ export function createApiApp(): Express {
             : await generateBotReply(client, textNow, history);
 
       // Greetings use the host's exact welcome template (first contact, or a plain "hi/hello").
-      const isPlainGreeting = /^\s*(hi+|hello+|hey+|hlo+|helo|namaste|good\s*(morning|afternoon|evening)|hi there)\W*$/i.test(incomingText);
+      const isPlainGreeting = /^\s*(hi+|hello+|hey+|hlo+|helo|namaste|namaskar|pranam|good\s*(morning|afternoon|evening)|hi there|नमस्ते|नमस्कार|प्रणाम|हैलो|हेलो|हाय|हाई)\W*$/i.test(incomingText);
       if (
         client.greetingMessage?.trim() &&
         aiResult.intent === 'greeting' &&
@@ -1252,8 +1252,8 @@ export function createApiApp(): Express {
       );
       // Safety net: the AI sometimes forgets the sendRoomPhotos flag, so also trigger on obvious room-detail asks.
       if (client.roomImages?.length && !aiResult.sendRoomPhotos && !aiResult.sendDocuments?.length) {
-        const roomAsk = /\b(rooms?|stay|accommodations?|tariff|rates?|prices?|pricing|cost|charges?|cozy|spacious|family|suite|photos?|pics?|pictures?|images?)\b/i.test(incomingText);
-        const otherTopic = /\b(more|all|drive|menu|food|meals?|rules?|terms|polic(y|ies)|location|reach|direction|booking link|wifi|wi-fi|safari)\b/i.test(incomingText);
+        const roomAsk = /\b(rooms?|kamra|kamre|kamron|stay|accommodations?|tariff|rates?|prices?|pricing|cost|kiraya|bhada|daam|kimat|charges?|cozy|spacious|family|suite|photos?|pics?|pictures?|images?|tasveer)\b/i.test(incomingText) || /कमरा|कमरे|किराया|रेट|कीमत|तस्वीर|फोटो/.test(incomingText);
+        const otherTopic = /\b(more|all|aur|zyada|jyada|drive|menu|food|khana|khane|meals?|rules?|niyam|terms|polic(y|ies)|location|reach|pahunch|raasta|rasta|direction|booking link|wifi|wi-fi|safari|pata|address)\b/i.test(incomingText) || /और|ज्यादा|ज़्यादा|खाना|मेनू|नियम|रास्ता|पहुंच|पता|लोकेशन|बुकिंग/.test(incomingText);
         if (roomAsk && !otherTopic) aiResult.sendRoomPhotos = true;
       }
 
