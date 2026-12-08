@@ -64,6 +64,8 @@ export interface ClientBotConfig {
   /** Photos sent automatically on WhatsApp when a guest asks about rooms (public https URLs). */
   /** WhatsApp number (with country code) that receives a short summary whenever a guest shows booking interest. */
   leadAlertPhone?: string;
+  /** Approved Meta template used for lead alerts (works outside the 24h window). Body variables: 1 guest name, 2 guest phone, 3 interested in, 4 dates and guests, 5 guest said. */
+  leadAlertTemplate?: { name: string; language: string };
   /** Automatic reminder for guests who showed interest but went quiet. */
   followUp?: { enabled: boolean; message: string; delayHours?: number };
   /** Approved WhatsApp template used to open a chat with a brand-new number (outside the 24h window). */

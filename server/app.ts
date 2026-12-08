@@ -1339,7 +1339,28 @@ export function createApiApp(): Express {
             `Bot replied: "${aiResult.reply.slice(0, 200)}"`,
             `Chat: wa.me/${senderPhone.replace(/[^\d]/g, '')}`,
           ].join('\n');
-          const alertDelivery = await sendWhatsAppCloudReply(resolvedPhoneNumberId, alertPhone, alertText);
+          const one = (v: string, n = 180) => v.replace(/\s+/g, ' ').trim().slice(0, n) || '-';
+          let alertDelivery: { sent: boolean; detail: string } = { sent: false, detail: 'not sent' };
+          if (client.leadAlertTemplate?.name) {
+            // Template messages are delivered even when the host has not messaged the bot in the last 24h.
+            alertDelivery = await sendWhatsAppCloudTemplate(
+              resolvedPhoneNumberId,
+              alertPhone,
+              client.leadAlertTemplate.name,
+              client.leadAlertTemplate.language || 'en',
+              [
+                one(senderName || 'Unknown', 60),
+                `+${senderPhone.replace(/[^\d]/g, '')}`,
+                one(aiResult.detectedServiceOrRoom || 'Not specified yet', 80),
+                one(`${aiResult.detectedDate || 'dates not shared'}, ${aiResult.detectedGuestCount || 'guests not shared'}`, 100),
+                one(incomingText, 200),
+              ],
+            );
+            if (!alertDelivery.sent) console.error('Lead alert template failed, trying text:', alertDelivery.detail);
+          }
+          if (!alertDelivery.sent) {
+            alertDelivery = await sendWhatsAppCloudReply(resolvedPhoneNumberId, alertPhone, alertText);
+          }
           if (!alertDelivery.sent) console.error('Lead alert failed:', alertDelivery.detail);
           await appendMessageToConversation(recordedThread.id, {
             id: `msg-lead-${Date.now()}`,
