@@ -900,6 +900,9 @@ export function createApiApp(): Express {
           const ok = await sendWhatsAppCloudImage(phoneId, to, image.url, image.caption);
           sent = sent || ok;
         }
+      } else if (tpl.kind === 'room') {
+        const image = client.roomImages?.find((i) => i.url === tpl.imageUrl);
+        if (image) sent = await sendWhatsAppCloudImage(phoneId, to, image.url, image.caption);
       } else if (tpl.kind === 'document') {
         const doc = client.documents?.find((d) => d.key === tpl.documentKey);
         if (doc) sent = await sendWhatsAppCloudDocument(phoneId, to, doc.url, doc.filename, doc.caption);

@@ -130,10 +130,12 @@ export interface RoomImage {
 export interface QuickTemplate {
   id: string;
   label: string;
-  /** text = fills the reply box (editable); rooms/property = sends the photo set; document = sends a PDF from `documents`. */
-  kind: 'text' | 'rooms' | 'property' | 'document';
+  /** text = fills the reply box (editable); rooms/property = sends the photo set; room = sends one room's photo + caption; document = sends a PDF from `documents`. */
+  kind: 'text' | 'rooms' | 'room' | 'property' | 'document';
   text?: string;
   documentKey?: string;
+  /** For kind 'room': the roomImages entry (matched by url) to send with its caption. */
+  imageUrl?: string;
 }
 
 export interface ClientDocument {
