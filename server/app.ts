@@ -690,6 +690,10 @@ export function createApiApp(): Express {
   });
 
   // --- Follow-up reminders (called every ~15 min by a scheduler with x-cron-secret) ---
+  // A guest who says they are not interested / want no more messages is never sent a reminder.
+  const OPT_OUT_RE =
+    /not\s+(really\s+)?(interest|intrest|intrust|inter)\w*|no\s+(longer\s+)?interest\w*|\b(don'?t|do\s+not|dont)\s+(want|need|message|text|contact|send)\b|\b(stop|unsubscribe)\b\s*(messag|send|text|reminder|it|please|pls)?|please\s+stop|\bno\s+thanks?\b|\bno\s+thank\s+you\b|leave\s+me\s+alone|(interested|intrested)\s+nahi|nahi\s+(chahiye|chahie|karna|aana|aa\s*raha)|\bmat\s+(bhejo|karo|bhejna)\b|band\s+karo|\bbas\s+karo\b|रुचि\s+नहीं|इच्छुक\s+नहीं|नहीं\s+चाहिए|मत\s+भेजो|बंद\s+करो|दिलचस्पी\s+नहीं/i;
+
   const runFollowUps = async (req: Request, res: Response) => {
     const configured = process.env.CRON_SECRET?.trim() || '';
     const provided = (req.header('x-cron-secret') || '').trim();
@@ -731,6 +735,7 @@ export function createApiApp(): Express {
           if (!last || last.role === 'customer') continue; // guest wrote last: bot/host still owes a reply
           const lastCustomer = [...msgs].reverse().find((m) => m.role === 'customer');
           if (!lastCustomer) continue;
+          if (msgs.some((m) => m.role === 'customer' && OPT_OUT_RE.test(m.text || ''))) continue; // guest opted out
           const age = now - new Date(lastCustomer.timestamp).getTime();
           if (age < delayMs || age > windowMs) continue;
           checked += 1;
