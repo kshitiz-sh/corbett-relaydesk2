@@ -765,7 +765,7 @@ export async function recordConversationExchange(params: {
 export async function appendMessageToConversation(
   id: string,
   message: ChatMessageRecord,
-  patch?: Partial<Pick<ConversationThread, 'status' | 'botPaused' | 'bookingSummary'>>,
+  patch?: Partial<Pick<ConversationThread, 'status' | 'botPaused' | 'followUpPaused' | 'bookingSummary'>>,
 ): Promise<ConversationThread | null> {
   const existing = await getConversationById(id);
   if (!existing) return null;
@@ -782,7 +782,7 @@ export async function appendMessageToConversation(
 
 export async function updateConversationFields(
   id: string,
-  patch: Partial<Pick<ConversationThread, 'status' | 'botPaused' | 'bookingSummary'>>,
+  patch: Partial<Pick<ConversationThread, 'status' | 'botPaused' | 'followUpPaused' | 'bookingSummary'>>,
 ): Promise<ConversationThread | null> {
   const existing = await getConversationById(id);
   if (!existing) return null;

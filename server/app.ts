@@ -629,10 +629,12 @@ export function createApiApp(): Express {
       if (!requireClientAccess(req, res, existing.clientId)) return;
       const body = req.body as {
         botPaused?: boolean;
+        followUpPaused?: boolean;
         status?: 'active' | 'escalated' | 'booked' | 'resolved';
       };
       const updated = await updateConversationFields(req.params.id, {
         ...(typeof body.botPaused === 'boolean' ? { botPaused: body.botPaused } : {}),
+        ...(typeof body.followUpPaused === 'boolean' ? { followUpPaused: body.followUpPaused } : {}),
         ...(body.status ? { status: body.status } : {}),
       });
       if (!updated) {
@@ -727,7 +729,7 @@ export function createApiApp(): Express {
         const phoneId = resolveWhatsAppPhoneNumberId(client.whatsappPhoneNumberId);
         const threads = await listConversations(client.id);
         for (const thread of threads) {
-          if (thread.channel !== 'whatsapp-webhook' || thread.botPaused) continue;
+          if (thread.channel !== 'whatsapp-webhook' || thread.botPaused || thread.followUpPaused) continue;
           if (thread.status === 'booked' || thread.status === 'resolved') continue;
           if (thread.bookingSummary?.bookingStatus === 'confirmed') continue;
           const msgs = thread.messages.filter((m) => m.role !== 'alert');

@@ -356,6 +356,22 @@ export function ClientDashboard({
     }
   };
 
+  const handleToggleFollowUpPause = async (thread: ConversationThread) => {
+    const res = await fetch(`/api/conversations/${thread.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ followUpPaused: !thread.followUpPaused }),
+    });
+    if (res.ok) {
+      await loadData(true);
+      setFeedbackBanner(
+        !thread.followUpPaused
+          ? `Reminders paused for ${thread.customerPhone}. No follow-up will be sent.`
+          : `Reminders resumed for ${thread.customerPhone}.`,
+      );
+    }
+  };
+
   const handleSendHostReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedThread || !hostReply.trim() || sendingHostReply) return;
@@ -930,6 +946,19 @@ export function ClientDashboard({
                           Pause Bot
                         </>
                       )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleFollowUpPause(selectedThread)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                        selectedThread.followUpPaused
+                          ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <Bell className="w-3.5 h-3.5" />
+                      {selectedThread.followUpPaused ? 'Resume Reminder' : 'Pause Reminder'}
                     </button>
 
                     <button

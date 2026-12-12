@@ -212,6 +212,8 @@ export interface ConversationThread {
   channel: 'whatsapp-webhook' | 'simulator';
   status: ConversationStatus;
   botPaused: boolean;
+  /** When true, the automatic follow-up reminder is never sent to this chat. */
+  followUpPaused?: boolean;
   lastMessageAt: string;
   messages: ChatMessageRecord[];
   bookingSummary?: BookingSummary;
