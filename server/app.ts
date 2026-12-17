@@ -1384,6 +1384,46 @@ export function createApiApp(): Express {
         console.error('Lead alert error:', leadError);
       }
 
+      // Auto-share room photos + details when a guest gives dates / guest count but never asked for photos,
+      // so they don't have to ask the host for them. Sent once per chat.
+      try {
+        const digits = senderPhone.replace(/[^\d]/g, '');
+        const hostDigits = (client.leadAlertPhone || process.env.LEAD_ALERT_PHONE || '').replace(/[^\d]/g, '');
+        const isHostSender = Boolean(hostDigits) && digits.endsWith(hostDigits.slice(-10));
+        const sharedDetails = Boolean(aiResult.detectedDate || aiResult.detectedGuestCount);
+        if (recordedThread?.id && photosOnly && delivery.sent) {
+          await appendMessageToConversation(recordedThread.id, {
+            id: `msg-roomphotos-${Date.now()}`,
+            role: 'alert',
+            text: 'Room photos sent to guest',
+            timestamp: new Date().toISOString(),
+            deliveryStatus: 'graph-api-sent',
+          });
+        } else if (recordedThread?.id && sharedDetails && !isHostSender && !photosOnly && client.roomImages?.length && delivery.sent) {
+          const alreadySentBefore =
+            (recordedThread.messages || []).some((m) => m.id.startsWith('msg-roomphotos-')) ||
+            (await getWebhookLogs()).some(
+              (l) => l.senderPhone.replace(/[^\d]/g, '') === digits && /Room photos sent/i.test(l.deliveryDetail || ''),
+            );
+          if (!alreadySentBefore) {
+            let anySent = false;
+            for (const image of client.roomImages.slice(0, 4)) {
+              const ok = await sendWhatsAppCloudImage(resolvedPhoneNumberId, senderPhone, image.url, image.caption);
+              anySent = anySent || ok;
+            }
+            await appendMessageToConversation(recordedThread.id, {
+              id: `msg-roomphotos-${Date.now()}`,
+              role: 'alert',
+              text: anySent ? 'Room photos + details auto-sent to guest (they shared dates)' : 'Auto room photos FAILED',
+              timestamp: new Date().toISOString(),
+              deliveryStatus: anySent ? 'graph-api-sent' : 'failed',
+            });
+          }
+        }
+      } catch (photoError) {
+        console.error('Auto room photos error:', photoError);
+      }
+
       res.status(200).json({
         status: 'processed',
         client: { id: client.id, slug: client.slug, businessName: client.businessName },
