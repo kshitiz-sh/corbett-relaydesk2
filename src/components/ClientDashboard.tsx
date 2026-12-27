@@ -382,12 +382,26 @@ export function ClientDashboard({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: hostReply.trim() }),
       });
-      if (res.ok) {
-        setHostReply('');
-        setReplySuggestions([]);
-        setReplyHint('');
-        await loadData();
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        delivery?: { sent: boolean; detail?: string };
+        windowClosed?: boolean;
+      };
+      if (!res.ok) {
+        setFeedbackBanner(`Message not sent: ${data.error || `server error (${res.status})`}. Your text is still in the box, please try again.`);
+        return;
       }
+      setHostReply('');
+      setReplySuggestions([]);
+      setReplyHint('');
+      await loadData();
+      if (data.delivery && !data.delivery.sent) {
+        setFeedbackBanner(data.delivery.detail || 'Message was not delivered.');
+      } else if (data.windowClosed) {
+        setFeedbackBanner('Warning: this guest last messaged more than 24 hours ago, so WhatsApp may not deliver this. Ask them to send "Hi" first.');
+      }
+    } catch {
+      setFeedbackBanner('Message not sent: could not reach the server. Check your internet and try again.');
     } finally {
       setSendingHostReply(false);
     }
@@ -486,7 +500,18 @@ export function ClientDashboard({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ templateId: tpl.id }),
       });
-      if (res.ok) await loadData(true);
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        delivery?: { sent: boolean; detail?: string };
+      };
+      if (!res.ok) {
+        setFeedbackBanner(`Template not sent: ${data.error || `server error (${res.status})`}.`);
+        return;
+      }
+      await loadData(true);
+      if (data.delivery && !data.delivery.sent) setFeedbackBanner(data.delivery.detail || 'Template was not delivered.');
+    } catch {
+      setFeedbackBanner('Template not sent: could not reach the server. Check your internet and try again.');
     } finally {
       setSendingHostReply(false);
     }

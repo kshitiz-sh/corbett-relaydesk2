@@ -120,26 +120,59 @@ async function sendWhatsAppCloudReply(
     return { sent: false, detail: 'Recipient phone number has no valid digits.' };
   }
 
-  const response = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      messaging_product: 'whatsapp',
-      to: normalizedTo,
-      type: 'text',
-      text: { body: messageBody },
-    }),
-  });
+  try {
+    const response = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to: normalizedTo,
+        type: 'text',
+        text: { body: messageBody.slice(0, 4096) },
+      }),
+    });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    return { sent: false, detail: `Graph API error (${response.status}): ${errorText}` };
+    if (!response.ok) {
+      const errorText = await response.text();
+      return { sent: false, detail: explainWhatsAppError(response.status, errorText) };
+    }
+
+    return { sent: true };
+  } catch (error) {
+    return { sent: false, detail: `Network error while contacting WhatsApp: ${error instanceof Error ? error.message : 'unknown'}` };
   }
+}
 
-  return { sent: true };
+/** Turns a raw Graph API error into a short sentence the host can act on. */
+function explainWhatsAppError(status: number, raw: string): string {
+  let code = 0;
+  let message = raw.slice(0, 200);
+  try {
+    const parsed = JSON.parse(raw) as { error?: { code?: number; message?: string; error_data?: { details?: string } } };
+    code = parsed.error?.code ?? 0;
+    message = parsed.error?.error_data?.details || parsed.error?.message || message;
+  } catch {
+    /* keep raw text */
+  }
+  if (code === 131047 || /re-?engagement|24 hours/i.test(message)) {
+    return 'Not delivered: this guest last messaged more than 24 hours ago. WhatsApp only allows a free message after the guest writes first. Ask them to send "Hi", or use an approved template.';
+  }
+  if (code === 190 || status === 401 || /access token|session has expired|OAuthException/i.test(message)) {
+    return 'Not delivered: the WhatsApp access token has expired or is invalid. It must be renewed in Vercel (WHATSAPP_ACCESS_TOKEN).';
+  }
+  if (code === 131030 || /not in allowed list/i.test(message)) {
+    return 'Not delivered: this number is not allowed to receive messages yet (the Meta app is still in test mode).';
+  }
+  if (code === 131026 || /undeliverable/i.test(message)) {
+    return 'Not delivered: this number is not on WhatsApp or cannot receive the message.';
+  }
+  if (code === 131056 || code === 130429 || status === 429) {
+    return 'Not delivered: sending too fast. Wait a minute and try again.';
+  }
+  return `Not delivered (WhatsApp error ${code || status}): ${message}`;
 }
 
 async function sendWhatsAppCloudImage(
@@ -683,7 +716,9 @@ export function createApiApp(): Express {
             : 'simulated',
       });
 
-      res.json({ conversation: updated, delivery });
+      const lastGuest = [...existing.messages].reverse().find((m) => m.role === 'customer');
+      const windowClosed = !lastGuest || Date.now() - new Date(lastGuest.timestamp).getTime() > 24 * 3600 * 1000;
+      res.json({ conversation: updated, delivery, windowClosed });
     } catch (error) {
       res.status(500).json({
         error: error instanceof Error ? error.message : 'Failed to send host reply.',
@@ -919,7 +954,20 @@ export function createApiApp(): Express {
         timestamp: new Date().toISOString(),
         deliveryStatus: sent ? 'graph-api-sent' : process.env.WHATSAPP_ACCESS_TOKEN ? 'failed' : 'simulated',
       });
-      res.json({ conversation: updated, delivery: { sent } });
+      const lastGuestTpl = [...existing.messages].reverse().find((m) => m.role === 'customer');
+      const windowClosedTpl = !lastGuestTpl || Date.now() - new Date(lastGuestTpl.timestamp).getTime() > 24 * 3600 * 1000;
+      res.json({
+        conversation: updated,
+        delivery: {
+          sent,
+          detail: sent
+            ? undefined
+            : windowClosedTpl
+              ? 'Not delivered: this guest last messaged more than 24 hours ago. Ask them to send "Hi" first, or use an approved template.'
+              : 'Not delivered. Please try again, or check the WhatsApp connection.',
+        },
+        windowClosed: windowClosedTpl,
+      });
     } catch (error) {
       res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to send template.' });
     }
