@@ -492,7 +492,6 @@ export function ClientDashboard({
       setHostReply(tpl.text || '');
       return;
     }
-    if (!window.confirm(`Send "${tpl.label}" to ${selectedThread.customerName} now?`)) return;
     setSendingHostReply(true);
     try {
       const res = await fetch(`/api/conversations/${selectedThread.id}/send-template`, {
@@ -509,7 +508,11 @@ export function ClientDashboard({
         return;
       }
       await loadData(true);
-      if (data.delivery && !data.delivery.sent) setFeedbackBanner(data.delivery.detail || 'Template was not delivered.');
+      setFeedbackBanner(
+        data.delivery && !data.delivery.sent
+          ? data.delivery.detail || 'Template was not delivered.'
+          : `Sent "${tpl.label}" to ${selectedThread.customerName}.`,
+      );
     } catch {
       setFeedbackBanner('Template not sent: could not reach the server. Check your internet and try again.');
     } finally {
